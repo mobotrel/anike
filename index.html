@@ -432,10 +432,10 @@ const state={
   paletteCerimonia:[{hex:'#8C0040',name:'',pct:''}],
   paletteFesta:[{hex:'#C8A96E',name:'',pct:''}],
   tiposPecas:[],
-  layoutFileName:'',layoutB64:'',
-  refFileName:'',refB64s:[],
-  plantaFileName:'',plantaB64:'',
-  projetoFileName:'',projetoB64:'',
+  layoutFiles:[],
+  refFiles:[],
+  plantaFiles:[],
+  projetoFiles:[],
   mobiliarios:{},
   fillDateTime:'',
 };
@@ -454,7 +454,7 @@ function countSelections(){let c=0,a=0,va=0;for(const[gid,sel]of Object.entries(
 function paletteTotal(pal){return pal.reduce((s,p)=>s+(parseFloat(p.pct)||0),0);}
 function toggleTipoPeca(tp){const idx=state.tiposPecas.indexOf(tp);if(idx>=0)state.tiposPecas.splice(idx,1);else state.tiposPecas.push(tp);renderForm();}
 function formValid(){
-  if(!state.casal||!state.casa||!state.layoutFileName||!state.refFileName||!state.plantaFileName)return false;
+  if(!state.casal||!state.casa)return false;
   if(state.palette&&state.palette.length===0)return false;
   const totC=paletteTotal(state.paletteCerimonia);const totF=paletteTotal(state.paletteFesta);
   const okC=!state.hasCerimonia||(state.paletteCerimonia.length>0&&Math.abs(totC-100)<0.01);
@@ -493,23 +493,39 @@ function renderPaletteSection(pal,keyName,label,show){
   return h;
 }
 
-async function handleLayout(el){const f=el.files[0];if(!f)return;state.layoutFileName=f.name;if(f.type.startsWith('image/'))state.layoutB64=await readFileAsB64(f);else state.layoutB64='';renderForm();}
-async function handleRef(el){const files=Array.from(el.files);if(!files.length)return;state.refFileName=files.length===1?files[0].name:files.length+' fotos';state.refB64s=[];for(const f of files)if(f.type.startsWith('image/'))state.refB64s.push(await readFileAsB64(f));renderForm();}
-async function handlePlanta(el){const f=el.files[0];if(!f)return;state.plantaFileName=f.name;if(f.type.startsWith('image/'))state.plantaB64=await readFileAsB64(f);else state.plantaB64='';renderItems();}
-async function handleProjeto(el){const f=el.files[0];if(!f)return;state.projetoFileName=f.name;if(f.type.startsWith('image/'))state.projetoB64=await readFileAsB64(f);else state.projetoB64='';renderForm();}
-function removeLayout(){state.layoutFileName='';state.layoutB64='';const el=document.getElementById('layout_upload');if(el)el.value='';renderForm();}
-function removeRef(){state.refFileName='';state.refB64s=[];const el=document.getElementById('ref_upload');if(el)el.value='';renderForm();}
-function removePlanta(){state.plantaFileName='';state.plantaB64='';const el=document.getElementById('planta_upload');if(el)el.value='';renderItems();}
-function removeProjeto(){state.projetoFileName='';state.projetoB64='';const el=document.getElementById('projeto_upload');if(el)el.value='';renderForm();}
+async function readAnyFile(file){const b64=await readFileAsB64(file);return{name:file.name,b64,type:file.type};}
+async function handleLayout(el){const files=Array.from(el.files);if(!files.length)return;for(const f of files)state.layoutFiles.push(await readAnyFile(f));renderForm();}
+async function handleRef(el){const files=Array.from(el.files);if(!files.length)return;for(const f of files)state.refFiles.push(await readAnyFile(f));renderForm();}
+async function handlePlanta(el){const files=Array.from(el.files);if(!files.length)return;for(const f of files)state.plantaFiles.push(await readAnyFile(f));renderForm();}
+async function handleProjeto(el){const files=Array.from(el.files);if(!files.length)return;for(const f of files)state.projetoFiles.push(await readAnyFile(f));renderForm();}
+function removeFile(k,i){state[k].splice(i,1);renderForm();}
+function removeLayout(){state.layoutFiles=[];const el=document.getElementById('layout_upload');if(el)el.value='';renderForm();}
+function removeRef(){state.refFiles=[];const el=document.getElementById('ref_upload');if(el)el.value='';renderForm();}
+function removePlanta(){state.plantaFiles=[];const el=document.getElementById('planta_upload');if(el)el.value='';renderForm();}
+function removeProjeto(){state.projetoFiles=[];const el=document.getElementById('projeto_upload');if(el)el.value='';renderForm();}
 
-function fileWidget(id,label,icon,fname,onchange,onremove,required,hint){
-  let h='<div style="margin-bottom:12px;"><label style="display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:#666;margin-bottom:5px;">'+label+(required?' <span style="color:'+VINHO+';">*</span>':'')+'</label>';
-  h+='<label for="'+id+'" style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:8px;border:2px dashed '+(fname?VINHO:'#CCC')+';cursor:pointer;background:'+(fname?'#F3E8EE':'#FAF8F5')+';"><span style="font-size:18px;">'+(fname?icon:'📎')+'</span>';
-  h+='<div><div style="font-size:13px;font-weight:600;color:'+(fname?VINHO:'#666')+';"> '+(fname||'Clique para anexar')+'</div>';
+function fileWidget(id,label,stateKey,onchange,hint){
+  const files=state[stateKey]||[];
+  let h='<div style="margin-bottom:13px;">';
+  h+='<label style="display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:#666;margin-bottom:5px;">'+label+'</label>';
+  h+='<label for="'+id+'" style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:8px;border:2px dashed #CCC;cursor:pointer;background:#FAF8F5;">';
+  h+='<span style="font-size:18px;">📎</span>';
+  h+='<div><div style="font-size:13px;font-weight:600;color:#666;">Clique para adicionar arquivo(s)</div>';
   if(hint)h+='<div style="font-size:10px;color:#999;">'+hint+'</div>';
   h+='</div></label>';
-  h+='<input type="file" id="'+id+'" style="display:none;" onchange="'+onchange+'">';
-  if(fname)h+='<div style="margin-top:3px;text-align:right;"><button onclick="'+onremove+'" style="font-size:10px;color:#E05C5C;border:none;background:none;cursor:pointer;">x Remover</button></div>';
+  h+='<input type="file" id="'+id+'" multiple accept=".pdf,.jpg,.jpeg,.png,.dwg,.webp" style="display:none;" onchange="'+onchange+'">';
+  if(files.length>0){
+    h+='<div style="margin-top:7px;display:flex;flex-direction:column;gap:4px;">';
+    files.forEach((f,i)=>{
+      const isPdf=f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf');
+      h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:'+(isPdf?'#F3E8EE':'#EEF5EE')+';border-radius:6px;border:1px solid '+(isPdf?'#D4A2BB':'#A8CCA8')+';">';
+      h+='<span>'+(isPdf?'📄':'🖼️')+'</span>';
+      h+='<span style="flex:1;font-size:12px;color:#1A1614;font-weight:500;word-break:break-all;">'+f.name+'</span>';
+      h+='<button onclick="removeFile(\''+stateKey+'\','+i+');" style="font-size:11px;color:#E05C5C;border:none;background:none;cursor:pointer;flex-shrink:0;">✕</button>';
+      h+='</div>';
+    });
+    h+='</div>';
+  }
   h+='</div>';
   return h;
 }
@@ -559,11 +575,11 @@ function renderForm(){
   TIPOS_PECAS.forEach(tp=>{const active=state.tiposPecas.includes(tp);h+='<div class="chip-opt'+(active?' active':'')+'" onclick="toggleTipoPeca(\''+tp+'\');">'+tp+'</div>';});
   h+='</div></div>';
   // Files
-  h+=fileWidget('layout_upload','LAYOUT DO EVENTO','📄',state.layoutFileName,'handleLayout(this)','removeLayout()','true','PDF, JPG, PNG, DWG');
-  h+=fileWidget('ref_upload','FOTOS REFERÊNCIA DE ARRANJOS FLORAIS','🌸',state.refFileName,'handleRef(this)','removeRef()','true','JPG, PNG – múltiplos arquivos aceitos');
-  h+=fileWidget('planta_upload','PLANTA DE LOCALIZAÇÃO DE ARRANJOS FLORAIS','🗺️',state.plantaFileName,'handlePlanta(this)','removePlanta()','true','PDF, JPG, PNG, DWG – obrigatório');
-  h+=fileWidget('projeto_upload','PROJETO APRESENTADO PARA O CLIENTE','📋',state.projetoFileName,'handleProjeto(this)','removeProjeto()','','PDF, JPG, PNG – opcional');
-  if(!ok){h+='<div style="background:#FFF8F5;border:1px solid #FFCCAA;border-radius:7px;padding:8px 12px;margin-bottom:12px;font-size:11px;color:#B05020;">Preencha: nome do casal, casa, paleta(s) com total = 100%, layout, fotos de referência e planta de localização.</div>';}
+  h+=fileWidget('layout_upload','LAYOUT DO EVENTO','layoutFiles','handleLayout(this)','PDF, JPG, PNG, DWG – múltiplos arquivos');
+  h+=fileWidget('ref_upload','FOTOS REFERÊNCIA DE ARRANJOS FLORAIS','refFiles','handleRef(this)','JPG, PNG, PDF – múltiplos arquivos');
+  h+=fileWidget('planta_upload','PLANTA DE LOCALIZAÇÃO DE ARRANJOS FLORAIS','plantaFiles','handlePlanta(this)','PDF, JPG, PNG, DWG – múltiplos arquivos');
+  h+=fileWidget('projeto_upload','PROJETO APRESENTADO PARA O CLIENTE (opcional)','projetoFiles','handleProjeto(this)','PDF, JPG, PNG – múltiplos arquivos');
+  if(!ok){h+='<div style="background:#FFF8F5;border:1px solid #FFCCAA;border-radius:7px;padding:8px 12px;margin-bottom:12px;font-size:11px;color:#B05020;">Preencha: nome do casal, casa e paleta(s) com total = 100%.</div>';}
   h+='<button id="start_btn" onclick="doStart();" style="width:100%;padding:13px;background:'+(ok?VINHO:'#999')+';color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:'+(ok?'pointer':'not-allowed')+';letter-spacing:.04em;">Iniciar Seleção →</button>';
   h+='</div></div></div>';
   document.getElementById('app').innerHTML=h;
@@ -637,20 +653,35 @@ function renderGroup(group){
 function renderMobiliarios(){
   let h='<div style="background:#fff;border:1px solid #E5E2DC;border-radius:12px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04);">';
   h+='<div style="padding:10px 14px;background:#FAF8F5;border-bottom:1px solid #E5E2DC;display:flex;justify-content:space-between;align-items:center;">';
-  h+='<div><div style="font-weight:700;font-size:13px;color:#1A1614;">39 – Mobiliários</div><div style="font-size:11px;color:#888;margin-top:1px;">Especifique modelo e quantidade para cada item</div></div></div>';
+  h+='<div><div style="font-weight:700;font-size:13px;color:#1A1614;">39 – Mobiliários</div><div style="font-size:11px;color:#888;margin-top:1px;">Especifique modelo, tipo e quantidade para cada item</div></div></div>';
   h+='<div style="padding:10px 13px;">';
   MOBILIARIOS.forEach((mob,idx)=>{
     const isLounge=mob.startsWith('Conjunto de Lounge');
     const mkey='mob_'+idx;
-    const val=state.mobiliarios[mkey]||{modelo:'',qty:''};
-    h+='<div style="margin-bottom:7px;padding:8px 10px;background:#FAF8F5;border-radius:8px;border:1px solid #E5E2DC;">';
-    h+='<div style="font-size:12px;font-weight:600;color:#1A1614;margin-bottom:6px;">'+mob+'</div>';
-    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">';
-    h+='<input type="text" placeholder="'+(isLounge?'Itens do conjunto...':'Modelo...')+'" value="'+(val.modelo||'')+'" oninput="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={}; state.mobiliarios[\''+mkey+'\'].modelo=this.value;" style="flex:1;min-width:120px;padding:7px 10px;border-radius:6px;border:1.5px solid #DDD;font-size:12px;outline:none;">';
-    h+='<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">';
-    h+='<span style="font-size:11px;color:#666;font-weight:600;">Qtd:</span>';
-    h+='<input type="number" min="0" placeholder="0" value="'+(val.qty||'')+'" oninput="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={}; state.mobiliarios[\''+mkey+'\'].qty=this.value;" style="width:52px;padding:7px 5px;border-radius:6px;border:1.5px solid #DDD;font-size:13px;font-weight:700;text-align:center;outline:none;">';
-    h+='</div></div></div>';
+    const val=state.mobiliarios[mkey]||{modelo:'',qty:'',tipo:''};
+    const tipoCasa=val.tipo==='casa';const tipoAlug=val.tipo==='alugado';
+    h+='<div style="margin-bottom:8px;padding:10px 12px;background:#FAF8F5;border-radius:8px;border:1px solid #E5E2DC;">';
+    h+='<div style="font-size:12px;font-weight:700;color:#1A1614;margin-bottom:8px;">'+mob+'</div>';
+    // Tipo toggle
+    h+='<div style="display:flex;gap:7px;margin-bottom:8px;">';
+    ['casa','alugado'].forEach(t=>{
+      const active=val.tipo===t;
+      const lbl=t==='casa'?'Móvel da Casa':'Móvel Alugado';
+      const col=t==='casa'?'#4A7C4A':'#8C0040';
+      h+='<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 12px;border-radius:6px;border:2px solid '+(active?col:'#DDD')+';background:'+(active?(t==='casa'?'#EEF5EE':'#F3E8EE'):'#fff')+';flex:1;"><input type="radio" name="mob_tipo_'+idx+'" value="'+t+'" '+(active?'checked':'')+' onclick="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={}; state.mobiliarios[\''+mkey+'\'].tipo=this.value;renderItems();" style="accent-color:'+col+';"><span style="font-size:11px;font-weight:'+(active?700:400)+';color:'+(active?col:'#666')+';">'+lbl+'</span></label>';
+    });
+    h+='</div>';
+    // Modelo input
+    h+='<input type="text" placeholder="'+(isLounge?'Descreva os itens do conjunto...':'Especifique o modelo...')+'" value="'+(val.modelo||'')+'" oninput="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={};state.mobiliarios[\''+mkey+'\'].modelo=this.value;" style="width:100%;padding:7px 10px;border-radius:6px;border:1.5px solid #DDD;font-size:12px;outline:none;margin-bottom:8px;">';
+    // Qty row
+    h+='<div style="display:flex;align-items:center;gap:8px;">';
+    h+='<span style="font-size:11px;color:#666;font-weight:600;">Quantidade:</span>';
+    h+='<button class="qty-btn" onclick="const v=state.mobiliarios[\''+mkey+'\'];if(v&&parseInt(v.qty)>0){v.qty=String(parseInt(v.qty)-1);}renderItems();">−</button>';
+    h+='<input type="number" min="0" placeholder="0" value="'+(val.qty||'')+'" oninput="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={};state.mobiliarios[\''+mkey+'\'].qty=this.value;" style="width:58px;padding:5px 7px;border-radius:6px;border:1.5px solid #CCC;font-size:14px;font-weight:700;text-align:center;outline:none;">';
+    h+='<button class="qty-btn" onclick="if(!state.mobiliarios[\''+mkey+'\'])state.mobiliarios[\''+mkey+'\']={};const cur=parseInt(state.mobiliarios[\''+mkey+'\'].qty)||0;state.mobiliarios[\''+mkey+'\'].qty=String(cur+1);renderItems();">+</button>';
+    h+='<span style="font-size:11px;color:#999;">un.</span>';
+    h+='</div>';
+    h+='</div>';
   });
   h+='</div></div>';
   return h;
@@ -732,7 +763,7 @@ function renderReport(){
   const casaInfo=getCasaInfo();const totalPontos=calcPontos();const pontosContratuais=casaInfo?casaInfo.pontos:0;const counts=countSelections();
   const linhas=[];
   for(const section of SECTIONS){if(section.id==='cerimonia'&&!state.hasCerimonia)continue;for(const group of section.groups){const sel=state.selections[group.id]||{};for(const[id,qty]of Object.entries(sel)){if(qty>0){const item=getItem(id);if(item){const medida=group.hasMedidas?state.medidas[id]||'':'';linhas.push({sectionLabel:section.label,groupTitle:group.title,item,qty,medida});}}}}}
-  const mobLinhas=MOBILIARIOS.map((mob,idx)=>{const v=state.mobiliarios['mob_'+idx]||{};return{mob,modelo:v.modelo||'',qty:v.qty||''};}).filter(m=>m.modelo||m.qty);
+  const mobLinhas=MOBILIARIOS.map((mob,idx)=>{const v=state.mobiliarios['mob_'+idx]||{};return{mob,modelo:v.modelo||'',qty:v.qty||'',tipo:v.tipo||''};}).filter(m=>m.modelo||m.qty||m.tipo);
   let prevSec='';const hasMedidas=linhas.some(l=>l.medida);
   const comentariosHtml=Object.entries(state.comentarios).filter(([,v])=>v&&v.trim()).map(([sid,v])=>{const s=getSectionById(sid)||{label:sid==='mobiliarios'?'MOBILIÁRIOS':sid};return'<div style="margin-bottom:9px;padding:9px 13px;background:#FAF8F5;border-radius:8px;border-left:3px solid '+VINHO+';"><div style="font-size:10px;font-weight:700;color:'+VINHO+';letter-spacing:.07em;margin-bottom:3px;">'+(s?s.label:sid)+'</div><div style="font-size:12px;color:#1A1614;line-height:1.5;">'+v.replace(/\n/g,'<br>')+'</div></div>';}).join('');
   let h='<div style="min-height:100vh;background:'+VINHO_BG+';">';
@@ -749,7 +780,7 @@ function renderReport(){
   h+='<div><span style="opacity:.65;">Convidados: </span><strong>'+(state.convidados||'—')+'</strong></div>';
   h+='<div><span style="opacity:.65;">Expert: </span><strong>'+(state.expert||'—')+'</strong></div>';
   h+='<div><span style="opacity:.65;">Cerimônia: </span><strong>'+(state.hasCerimonia?'Sim':'Não')+'</strong></div></div>';
-  if(state.layoutFileName||state.refFileName||state.plantaFileName||state.projetoFileName){h+='<div style="margin-top:7px;font-size:11px;opacity:.75;display:flex;gap:11px;flex-wrap:wrap;">';if(state.layoutFileName)h+='<span>📄 '+state.layoutFileName+'</span>';if(state.refFileName)h+='<span>🌸 '+state.refFileName+'</span>';if(state.plantaFileName)h+='<span>🗺️ '+state.plantaFileName+'</span>';if(state.projetoFileName)h+='<span>📋 '+state.projetoFileName+'</span>';h+='</div>';}
+  const allAtt=[...state.layoutFiles.map(f=>'📄 '+f.name),...state.refFiles.map(f=>'🌸 '+f.name),...state.plantaFiles.map(f=>'🗺️ '+f.name),...state.projetoFiles.map(f=>'📋 '+f.name)];if(allAtt.length>0){h+='<div style="margin-top:7px;font-size:11px;opacity:.75;display:flex;gap:9px;flex-wrap:wrap;">'+allAtt.map(n=>'<span>'+n+'</span>').join('')+'</div>';}
   h+='<div style="margin-top:9px;font-size:10px;opacity:.6;border-top:1px solid rgba(255,255,255,.2);padding-top:7px;">📅 Preenchido em: <strong>'+(state.fillDateTime||new Date().toLocaleString('pt-BR'))+'</strong></div></div>';
   // Cards
   h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">';
@@ -782,8 +813,8 @@ function renderReport(){
   if(mobLinhas.length>0){
     h+='<div style="background:#fff;border:1px solid #E5E2DC;border-radius:9px;overflow:hidden;margin-bottom:13px;">';
     h+='<div style="padding:9px 13px;background:'+VINHO+';color:#fff;font-size:10px;font-weight:700;letter-spacing:.1em;">MOBILIÁRIOS</div>';
-    h+='<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#FAF8F5;"><th style="padding:7px 12px;text-align:left;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">ITEM</th><th style="padding:7px 12px;text-align:left;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">MODELO / ESPECIFICAÇÃO</th><th style="padding:7px 12px;text-align:center;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">QTD</th></tr></thead><tbody>';
-    mobLinhas.forEach((m,i)=>{h+='<tr style="background:'+(i%2===0?'#fff':'#FAF8F5')+';"><td style="padding:6px 12px;font-size:12px;color:#1A1614;font-weight:600;">'+m.mob+'</td><td style="padding:6px 12px;font-size:12px;color:#555;">'+(m.modelo||'—')+'</td><td style="padding:6px 12px;text-align:center;font-size:12px;font-weight:700;color:'+VINHO+';">'+(m.qty||'—')+'</td></tr>';});
+    h+='<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#FAF8F5;"><th style="padding:7px 12px;text-align:left;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">ITEM</th><th style="padding:7px 12px;text-align:left;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">MODELO / ESPECIFICAÇÃO</th><th style="padding:7px 12px;text-align:center;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">TIPO</th><th style="padding:7px 12px;text-align:center;font-size:10px;font-weight:700;color:#888;border-bottom:1px solid #E5E2DC;">QTD</th></tr></thead><tbody>';
+    mobLinhas.forEach((m,i)=>{const tipoLabel=m.tipo==='casa'?'Casa':m.tipo==='alugado'?'Alugado':'—';const tipoBg=m.tipo==='casa'?'background:#EEF5EE;color:#4A7C4A;':m.tipo==='alugado'?'background:#F3E8EE;color:#8C0040;':'color:#999;';h+='<tr style="background:'+(i%2===0?'#fff':'#FAF8F5')+';"><td style="padding:6px 12px;font-size:12px;color:#1A1614;font-weight:600;">'+m.mob+'</td><td style="padding:6px 12px;font-size:12px;color:#555;">'+(m.modelo||'—')+'</td><td style="padding:6px 12px;text-align:center;"><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;'+tipoBg+'">'+tipoLabel+'</span></td><td style="padding:6px 12px;text-align:center;font-size:12px;font-weight:700;color:'+VINHO+';">'+(m.qty||'—')+'</td></tr>';});
     h+='</tbody></table></div>';
   }
   if(comentariosHtml){h+='<div style="background:#fff;border:1px solid #E5E2DC;border-radius:9px;padding:13px 15px;margin-bottom:13px;"><div style="font-size:10px;font-weight:700;color:'+VINHO+';letter-spacing:.1em;margin-bottom:9px;">💬 COMENTÁRIOS E OBSERVAÇÕES</div>'+comentariosHtml+'</div>';}
@@ -801,7 +832,7 @@ function gerarPDF(){
   const casaInfo=getCasaInfo();const totalPontos=calcPontos();const pontosContratuais=casaInfo?casaInfo.pontos:0;const counts=countSelections();
   const linhas=[];
   for(const section of SECTIONS){if(section.id==='cerimonia'&&!state.hasCerimonia)continue;for(const group of section.groups){const sel=state.selections[group.id]||{};for(const[id,qty]of Object.entries(sel)){if(qty>0){const item=getItem(id);if(item){const medida=group.hasMedidas?state.medidas[id]||'':'';linhas.push({sectionLabel:section.label,groupTitle:group.title,itemLabel:item.label,tipo:item.tipo,pontos:item.pontos||0,qty,medida});}}}}}
-  const mobLinhas=MOBILIARIOS.map((mob,idx)=>{const v=state.mobiliarios['mob_'+idx]||{};return{mob,modelo:v.modelo||'',qty:v.qty||''};}).filter(m=>m.modelo||m.qty);
+  const mobLinhas=MOBILIARIOS.map((mob,idx)=>{const v=state.mobiliarios['mob_'+idx]||{};return{mob,modelo:v.modelo||'',qty:v.qty||'',tipo:v.tipo||''};}).filter(m=>m.modelo||m.qty||m.tipo);
   const hasMedidas=linhas.some(l=>l.medida);
   const P=[];const add=s=>P.push(s);
   const CLSTYLE=ctag('style');const CLHEAD=ctag('head');const CLBODY=ctag('body');const CLHTML=ctag('html');
@@ -831,8 +862,8 @@ function gerarPDF(){
   add('<div style="font-size:6.5pt;letter-spacing:1.5px;opacity:.6;margin-bottom:2px;">WELUCCI EVENTOS · PRD 2026'+(state.versao?' · VERSÃO '+state.versao:'')+'</div>');
   add('<h1>'+(state.casal||'Casal não informado')+'</h1>');
   add('<div class="meta"><span><b>Casa:</b> '+(casaInfo?casaInfo.nome:'—')+'</span><span><b>Data:</b> '+(state.data||'—')+'</span><span><b>Convidados:</b> '+(state.convidados||'—')+'</span><span><b>Expert:</b> '+(state.expert||'—')+'</span><span><b>Cerimônia:</b> '+(state.hasCerimonia?'Sim':'Não')+'</span></div>');
-  const filesArr=[];if(state.layoutFileName)filesArr.push('📄 '+state.layoutFileName);if(state.refFileName)filesArr.push('🌸 '+state.refFileName);if(state.plantaFileName)filesArr.push('🗺️ '+state.plantaFileName);if(state.projetoFileName)filesArr.push('📋 '+state.projetoFileName);
-  if(filesArr.length>0)add('<div class="files">'+filesArr.join('<span style="opacity:.4;">·</span>')+'</div>');
+  const filesArr2=[...state.layoutFiles.map(f=>'📄 '+f.name),...state.refFiles.map(f=>'🌸 '+f.name),...state.plantaFiles.map(f=>'🗺️ '+f.name),...state.projetoFiles.map(f=>'📋 '+f.name)];
+  if(filesArr2.length>0)add('<div class="files">'+filesArr2.join('<span style="opacity:.4;">·</span>')+'</div>');
   add('<div class="dt">📅 Preenchido em: <strong>'+(state.fillDateTime||new Date().toLocaleString('pt-BR'))+'</strong></div>');
   add('</div></div>');
   add('<div class="cards">');
@@ -856,17 +887,27 @@ function gerarPDF(){
   }
   if(mobLinhas.length>0){
     add('<div class="sec-t">MOBILIÁRIOS</div>');
-    add('<table><thead><tr><th>ITEM</th><th>MODELO / ESPECIFICAÇÃO</th><th style="text-align:center;">QTD</th></tr></thead><tbody>');
-    mobLinhas.forEach((m,i)=>{add('<tr class="'+(i%2===0?'re':'ro')+'"><td style="font-weight:600;">'+m.mob+'</td><td class="tg">'+(m.modelo||'—')+'</td><td class="tq">'+(m.qty||'—')+'</td></tr>');});
+    add('<table><thead><tr><th>ITEM</th><th>MODELO / ESPECIFICAÇÃO</th><th style="text-align:center;">TIPO</th><th style="text-align:center;">QTD</th></tr></thead><tbody>');
+    mobLinhas.forEach((m,i)=>{const tl=m.tipo==='casa'?'Casa':m.tipo==='alugado'?'Alugado':'—';const tc=m.tipo==='casa'?'color:#4A7C4A;':m.tipo==='alugado'?'color:#8C0040;':'color:#aaa;';add('<tr class="'+(i%2===0?'re':'ro')+'"><td style="font-weight:600;">'+m.mob+'</td><td class="tg">'+(m.modelo||'—')+'</td><td style="text-align:center;font-size:7pt;font-weight:700;'+tc+'">'+tl+'</td><td class="tq">'+(m.qty||'—')+'</td></tr>');});
     add('</tbody></table>');
   }
   const coms=Object.entries(state.comentarios).filter(([,v])=>v&&v.trim());
   if(coms.length>0){add('<div class="sec-t" style="margin-top:10px;">COMENTÁRIOS E OBSERVAÇÕES</div>');coms.forEach(([sid,v])=>{const s=getSectionById(sid)||{label:sid==='mobiliarios'?'MOBILIÁRIOS':sid};add('<div class="cb"><div class="cb-l">'+(s?s.label:sid)+'</div><div class="cb-t">'+v.replace(/\n/g,'<br>')+'</div></div>');});}
   add('<div class="ft"><span>WELUCCI EVENTOS · Documento confidencial · 2026</span><span>'+counts.contrato+' contratuais · '+counts.adicional+' adicionais · '+totalPontos+' pontos</span></div>');
-  if(state.layoutB64){add('<div class="img-sec"><div class="img-title">Layout do Evento</div><img src="data:image/jpeg;base64,'+state.layoutB64+'" class="img-lg"></div>');}
-  if(state.refB64s&&state.refB64s.length>0){add('<div class="img-sec"><div class="img-title">Fotos Referência Florais</div><div class="ref-grid">');state.refB64s.forEach(b=>{add('<img src="data:image/jpeg;base64,'+b+'" class="img-ref">');});add('</div></div>');}
-  if(state.plantaB64){add('<div class="img-sec"><div class="img-title">Planta de Localização de Arranjos Florais</div><img src="data:image/jpeg;base64,'+state.plantaB64+'" class="img-lg"></div>');}
-  if(state.projetoB64){add('<div class="img-sec"><div class="img-title">Projeto Apresentado ao Cliente</div><img src="data:image/jpeg;base64,'+state.projetoB64+'" class="img-lg"></div>');}
+  function addFS(title,files){
+    if(!files||!files.length)return;
+    add('<div class="img-sec"><div class="img-title">'+title+'</div>');
+    const imgs=files.filter(f=>f.type&&f.type.startsWith('image/'));
+    const pdfs=files.filter(f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));
+    if(pdfs.length>0){add('<div style="padding:8px 0;">');pdfs.forEach(f=>{add('<div style="padding:6px 10px;background:#F3E8EE;border-radius:5px;font-size:9pt;margin-bottom:4px;">📄 '+f.name+' (PDF anexado)</div>');});add('</div>');}
+    if(imgs.length===1)add('<img src="data:'+imgs[0].type+';base64,'+imgs[0].b64+'" class="img-lg">');
+    else if(imgs.length>1){add('<div class="ref-grid">');imgs.forEach(f=>{add('<img src="data:'+f.type+';base64,'+f.b64+'" class="img-ref">');});add('</div>');}
+    add('</div>');
+  }
+  addFS('Layout do Evento',state.layoutFiles);
+  addFS('Fotos Referência de Arranjos Florais',state.refFiles);
+  addFS('Planta de Localização de Arranjos Florais',state.plantaFiles);
+  addFS('Projeto Apresentado ao Cliente',state.projetoFiles);
   add(CLBODY);add(CLHTML);
   const html=P.join('\n');
   const w=window.open('','_blank','width=900,height=700');
